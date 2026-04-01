@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AUTO Lưu Chương</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0f172a;
+  color:#fff;
+}
+
+.header{
+  padding:15px;
+  text-align:center;
+  font-size:18px;
+  font-weight:bold;
+  background:#111827;
+  border-bottom:1px solid #1f2937;
+}
+
+.container{
+  padding:12px;
+}
+
+.btn{
+  width:100%;
+  padding:14px;
+  margin:6px 0;
+  border:none;
+  border-radius:10px;
+  font-size:15px;
+  font-weight:bold;
+}
+
+.btn-folder{background:#2563eb;color:#fff;}
+.btn-auto{background:#16a34a;color:#fff;}
+.btn-off{background:#dc2626;color:#fff;}
+
+textarea{
+  width:100%;
+  height:140px;
+  margin-top:10px;
+  border-radius:10px;
+  border:none;
+  padding:10px;
+  font-size:14px;
+  background:#020617;
+  color:#0f0;
+}
+
+.log{
+  margin-top:10px;
+  height:140px;
+  overflow:auto;
+  background:#020617;
+  border-radius:10px;
+  padding:10px;
+  font-size:13px;
+  color:#22c55e;
+}
+
+.status{
+  margin-top:8px;
+  font-size:13px;
+  text-align:center;
+  color:#9ca3af;
+}
+</style>
+
+</head>
+<body>
+
+<div class="header">⚡ AUTO LƯU CHƯƠNG</div>
+
+<div class="container">
+
+<button id="pickFolder" class="btn btn-folder">📁 Chọn thư mục lưu</button>
+
+<button id="toggleAuto" class="btn btn-auto">🟢 Auto đang bật</button>
+
+<div class="status">Copy chương là tự lưu</div>
+
+<textarea id="inputText" placeholder="Dữ liệu sẽ tự dán vào đây..."></textarea>
+
+<div id="log" class="log"></div>
+
+</div>
+
+<script>
+let folderHandle = null;
+let autoMode = true;
+let lastText = "";
+
+function log(msg){
+  let box = document.getElementById("log");
+  box.innerHTML += msg + "<br>";
+  box.scrollTop = box.scrollHeight;
+}
+
+// chọn folder
+document.getElementById("pickFolder").onclick = async ()=>{
+  try{
+    folderHandle = await window.showDirectoryPicker();
+    log("✅ Đã chọn thư mục");
+  }catch{
+    log("❌ Chưa chọn thư mục");
+  }
+};
+
+// toggle auto
+document.getElementById("toggleAuto").onclick = ()=>{
+  autoMode = !autoMode;
+  let btn = document.getElementById("toggleAuto");
+
+  if(autoMode){
+    btn.className = "btn btn-auto";
+    btn.innerText = "🟢 Auto đang bật";
+  }else{
+    btn.className = "btn btn-off";
+    btn.innerText = "🔴 Auto đã tắt";
+  }
+};
+
+// lưu chương
+async function saveChapter(text){
+  if(!folderHandle) return;
+
+  let chuongMatch = text.match(/Chương\s*(\d+)/i) || text.match(/Chuong\s*(\d+)/i);
+  if(!chuongMatch){
+    log("❌ Không nhận chương");
+    return;
+  }
+
+  let chuong = parseInt(chuongMatch[1]);
+
+  let quyen = text.match(/Quyển\s*(\d+)/i);
+  let phan = text.match(/Phần\s*(\d+)/i);
+
+  let fileName = "";
+
+  if(quyen){
+    fileName = `Q${quyen[1]} Chuong ${chuong}.txt`;
+  }else if(phan){
+    fileName = `P${phan[1]} Chuong ${chuong}.txt`;
+  }else{
+    fileName = `Chuong ${chuong}.txt`;
+  }
+
+  try{
+    let fileHandle = await folderHandle.getFileHandle(fileName,{create:true});
+    let writable = await fileHandle.createWritable();
+    await writable.write(text.trim());
+    await writable.close();
+
+    log("✅ " + fileName);
+
+    document.getElementById("inputText").value = "";
+
+  }catch{
+    log("❌ Lỗi lưu file");
+  }
+}
+
+// auto đọc clipboard
+setInterval(async ()=>{
+  if(!autoMode || !folderHandle) return;
+
+  try{
+    let text = await navigator.clipboard.readText();
+
+    if(text && text !== lastText && text.length > 50){
+      lastText = text;
+      document.getElementById("inputText").value = text;
+      await saveChapter(text);
+    }
+  }catch{}
+}, 1200);
+
+</script>
+
+</body>
+</html> 
